@@ -4,10 +4,10 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import Sidebar from "@/components/backoffice/Sidebar";
-import { getProfile, getExperiences, getEducations, getContact, getSkills, getPortfolios, getAwards, getMyResumes } from "@/services/resumeService";
+import { getProfile, getExperiences, getEducations, getContact, getSkills, getPortfolios, getAwards, getMyResumes, getAbout } from "@/services/resumeService";
 import { ref, set, get } from "firebase/database";
 import { db } from "@/lib/firebase";
-import { ExperinceMe, EducationMe, ContactMe, SkillMe, PortfolioMe, AwardAndCertificateMe, ResumeMe, ProfileMe } from "@/types/resume";
+import { ExperinceMe, EducationMe, ContactMe, SkillMe, PortfolioMe, AwardAndCertificateMe, ResumeMe, ProfileMe, AboutMe } from "@/types/resume";
 import ExperienceForm from "@/components/backoffice/ExperienceForm";
 import ExperienceList from "@/components/backoffice/ExperienceList";
 import EducationForm from "@/components/backoffice/EducationForm";
@@ -22,11 +22,13 @@ import AwardList from "@/components/backoffice/AwardList";
 import ResumeForm from "@/components/backoffice/ResumeForm";
 import ResumeList from "@/components/backoffice/ResumeList";
 import ProfileForm from "@/components/backoffice/ProfileForm";
+import AboutForm from "@/components/backoffice/AboutForm";
 import { deleteImageByUrl } from "@/lib/imageUtils";
 import AnalyticsWidget from "@/components/backoffice/AnalyticsWidget";
 
 type TabKey =
   | "profile"
+  | "about"
   | "education"
   | "experience"
   | "skills"
@@ -424,6 +426,31 @@ export default function BackofficeDashboard() {
     }
   }, [user]);
 
+  // About Form States
+  const [aboutData, setAboutData] = useState<AboutMe | null>(null);
+  const [loadingAbout, setLoadingAbout] = useState(true);
+
+  const fetchAboutData = async () => {
+    setLoadingAbout(true);
+    try {
+      const res = await getAbout();
+      setAboutData(res);
+    } catch (err) {
+      console.error("Error loading about data:", err);
+    } finally {
+      setLoadingAbout(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user && activeTab === "about") {
+      const timer = setTimeout(() => {
+        fetchAboutData();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [user, activeTab]);
+
   // Route Protection: Redirect to /login if user is not authenticated
   useEffect(() => {
     const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL || "";
@@ -524,6 +551,25 @@ export default function BackofficeDashboard() {
                   initialData={profileData}
                   loading={loadingProfile}
                   onSaveSuccess={fetchProfileData}
+                />
+              </div>
+            )}
+
+            {activeTab === "about" && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="border-b border-zinc-100 pb-3 dark:border-zinc-800">
+                  <h3 className="text-lg font-bold text-zinc-800 dark:text-zinc-200">
+                    ข้อมูลประวัติส่วนตัว (About Me)
+                  </h3>
+                  <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-1">
+                    แก้ไขประวัติย่อ งานอดิเรก และบุคคลสร้างแรงบันดาลใจที่แสดงในหน้าประวัติ
+                  </p>
+                </div>
+
+                <AboutForm
+                  initialData={aboutData}
+                  loading={loadingAbout}
+                  onSaveSuccess={fetchAboutData}
                 />
               </div>
             )}

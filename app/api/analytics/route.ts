@@ -30,6 +30,10 @@ export async function GET() {
   const propertyId = process.env.GA_PROPERTY_ID;
   const clientEmail = process.env.GA_CLIENT_EMAIL;
   const privateKey = process.env.GA_PRIVATE_KEY;
+  console.log("propertyId", propertyId);
+  console.log("clientEmail", clientEmail);
+  console.log("privateKey", privateKey);
+
 
   // Fall back to Demo Mode if environment variables are missing
   if (!propertyId || !clientEmail || !privateKey) {
