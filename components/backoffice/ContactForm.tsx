@@ -72,8 +72,13 @@ export default function ContactForm({
     setSaving(true);
     setSaveSuccess(false);
     try {
-      // Filter out any completely empty items before saving to prevent noise
-      const cleanSocials = socials.filter((s) => s.name.trim() || s.link.trim());
+      // Filter out empty items and re-sequence IDs starting from 1 in a single chain
+      const cleanSocials = socials
+        .filter((s) => s.name.trim() || s.link.trim())
+        .map((social, index) => ({
+          ...social,
+          id: index + 1,
+        }));
 
       const updatedContact: ContactMe = {
         email,
@@ -82,6 +87,8 @@ export default function ContactForm({
       };
 
       await set(ref(db, "contactMe"), updatedContact);
+      setSocials(cleanSocials); // Sync local state with re-sequenced IDs
+
       setSaveSuccess(true);
       onSaveSuccess();
       setTimeout(() => setSaveSuccess(false), 3000);

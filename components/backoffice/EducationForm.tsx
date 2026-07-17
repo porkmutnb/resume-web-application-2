@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ref, set, get } from "firebase/database";
-import { db } from "@/lib/firebase";
 import { EducationMe } from "@/types/resume";
+import { addEducation, updateEducation } from "@/services/resumeService";
 
 interface EducationFormProps {
   editingEducation: EducationMe | null;
+  editingIndex: number | null;
   educations: EducationMe[];
   onSaveSuccess: () => void;
   onCancel: () => void;
@@ -14,6 +14,7 @@ interface EducationFormProps {
 
 export default function EducationForm({
   editingEducation,
+  editingIndex,
   educations,
   onSaveSuccess,
   onCancel,
@@ -48,51 +49,19 @@ export default function EducationForm({
     e.preventDefault();
     setSavingEdu(true);
     try {
-      // Helper function to format database lists reliably
-      const formatList = <T,>(val: unknown): T[] => {
-        if (!val) return [];
-        if (Array.isArray(val)) {
-          return val.filter(Boolean) as T[];
-        }
-        if (typeof val === 'object') {
-          return Object.values(val) as T[];
-        }
-        return [];
+      const eduData = {
+        name: eduName,
+        depart: eduDepart,
+        studiesYear: eduStudiesYear,
+        graduateYear: eduGraduateYear,
+        gpa: eduGpa,
+        visible: eduVisible,
       };
 
-      // Fetch the current educations list dynamically to prevent duplicates
-      const snapshot = await get(ref(db, "education"));
-      const currentDbList = formatList<EducationMe>(snapshot.val());
-
-      if (editingEducation) {
-        // Edit Mode: Save to education/${editingEducation.id} key
-        const updatedItem: EducationMe = {
-          id: editingEducation.id,
-          name: eduName,
-          depart: eduDepart,
-          studiesYear: eduStudiesYear,
-          graduateYear: eduGraduateYear,
-          gpa: eduGpa,
-          visible: eduVisible,
-        };
-        await set(ref(db, `education/${editingEducation.id}`), updatedItem);
+      if (editingEducation && editingIndex !== null) {
+        await updateEducation(editingIndex, eduData);
       } else {
-        // Create Mode: Auto-increment ID based on the max ID in DB
-        const maxId = currentDbList.length > 0 ? Math.max(...currentDbList.map((i) => i.id)) : 0;
-        const newId = maxId + 1;
-
-        const newItem: EducationMe = {
-          id: newId,
-          name: eduName,
-          depart: eduDepart,
-          studiesYear: eduStudiesYear,
-          graduateYear: eduGraduateYear,
-          gpa: eduGpa,
-          visible: eduVisible,
-        };
-
-        // Save using newId as the Firebase key
-        await set(ref(db, `education/${newId}`), newItem);
+        await addEducation(eduData);
       }
 
       onSaveSuccess();

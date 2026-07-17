@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { ref, set, get } from "firebase/database";
-import { db } from "@/lib/firebase";
 import { ResumeMe } from "@/types/resume";
+import { addResume, updateResume } from "@/services/resumeService";
 import { uploadResumePdf, deleteImageByUrl } from "@/lib/imageUtils";
 
 interface ResumeFormProps {
   editingResume: ResumeMe | null;
+  editingIndex: number | null;
   resumes: ResumeMe[];
   onSaveSuccess: () => void;
   onCancel: () => void;
@@ -15,6 +15,7 @@ interface ResumeFormProps {
 
 export default function ResumeForm({
   editingResume,
+  editingIndex,
   resumes,
   onSaveSuccess,
   onCancel,
@@ -67,22 +68,14 @@ export default function ResumeForm({
 
     setUploadStatus("uploading");
     try {
-      // Helper function to format database lists reliably
-      const formatList = <T,>(val: unknown): T[] => {
-        if (!val) return [];
-        if (Array.isArray(val)) return val.filter(Boolean) as T[];
-        if (typeof val === 'object') return Object.values(val) as T[];
-        return [];
-      };
-
       // 1. Upload Resume PDF to /file_resume
       let finalFileUrl = currentFileUrl;
       if (selectedFile) {
-        // Uploads and automatically formats filename to [yyyyMMdd]_Resume_Pornthep_Wtp.pdf
-        const newUrl = await uploadResumePdf(selectedFile);
+        // Uploads and formats filename dynamically based on form input name
+        const newUrl = await uploadResumePdf(selectedFile, name);
         
-        // Clean up old file from storage if updating
-        if (editingResume && currentFileUrl) {
+        // Clean up old file from storage if updating and URLs are different
+        if (editingResume && currentFileUrl && currentFileUrl !== newUrl) {
           await deleteImageByUrl(currentFileUrl);
         }
         
@@ -91,32 +84,19 @@ export default function ResumeForm({
 
       setUploadStatus("saving");
 
-      // 2. Fetch current list to determine auto-increment ID
-      const snapshot = await get(ref(db, "myResumeList"));
-      const currentDbList = formatList<ResumeMe>(snapshot.val());
-
-      const targetId = editingResume 
-        ? editingResume.id 
-        : (currentDbList.length > 0 ? Math.max(...currentDbList.map((i) => i.id)) + 1 : 1);
-
-      // 3. If this resume is set as default, we need to set all other resumes to default: false
-      if (isDefault) {
-        for (const item of currentDbList) {
-          if (item.id !== targetId && item.default) {
-            await set(ref(db, `myResumeList/${item.id}/default`), false);
-          }
-        }
-      }
-
-      const updatedItem: ResumeMe = {
-        id: targetId,
+      const resumeData = {
         name,
         link: finalFileUrl,
         default: isDefault,
         visible,
       };
 
-      await set(ref(db, `myResumeList/${targetId}`), updatedItem);
+      if (editingResume && editingIndex !== null) {
+        await updateResume(editingIndex, resumeData);
+      } else {
+        await addResume(resumeData);
+      }
+
       onSaveSuccess();
     } catch (err) {
       console.error("Error saving resume document:", err);

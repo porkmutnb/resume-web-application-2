@@ -1,5 +1,6 @@
-import { ref, get, onValue, Unsubscribe } from 'firebase/database';
+import { ref, get, set, onValue, Unsubscribe } from 'firebase/database';
 import { db } from '@/lib/firebase';
+import { deleteImageByUrl } from '@/lib/imageUtils';
 import {
   ProfileMe,
   AboutMe,
@@ -199,4 +200,363 @@ export function subscribeToAllResumeData(callback: (data: ResumeData) => void): 
       about: val.aboutMe ? (val.aboutMe as AboutMe) : undefined,
     });
   });
+}
+
+// ==========================================
+// Education Write Operations (SDLC Clean Architecture)
+// ==========================================
+
+export async function addEducation(newEdu: Omit<EducationMe, 'id'>): Promise<void> {
+  const current = await getEducations();
+  const maxId = current.length > 0 ? Math.max(...current.map((e) => e.id)) : 0;
+  const newId = maxId + 1;
+
+  const newItem: EducationMe = {
+    ...newEdu,
+    id: newId,
+  };
+
+  // Append to the next index in the database list
+  const nextIndex = current.length;
+  await set(ref(db, `education/${nextIndex}`), newItem);
+}
+
+export async function updateEducation(index: number, updatedEdu: Omit<EducationMe, 'id'>): Promise<void> {
+  const current = await getEducations();
+  if (index >= 0 && index < current.length) {
+    const originalItem = current[index];
+    const updatedItem: EducationMe = {
+      ...updatedEdu,
+      id: originalItem.id, // Preserve original ID
+    };
+    // Update only the specific index on Firebase
+    await set(ref(db, `education/${index}`), updatedItem);
+  } else {
+    throw new Error(`Index ${index} is out of bounds for current education list`);
+  }
+}
+
+export async function deleteEducation(id: number): Promise<void> {
+  const current = await getEducations();
+  const filtered = current.filter((item) => item.id !== id);
+
+  // Re-generate IDs sequentially starting from 1 to keep IDs clean
+  const updatedList = filtered.map((item, index) => ({
+    ...item,
+    id: index + 1,
+  }));
+
+  // Set the entire list back to Firebase to overwrite indices cleanly
+  await set(ref(db, 'education'), updatedList.length > 0 ? updatedList : null);
+}
+
+export async function saveEducationOrder(reorderedList: EducationMe[]): Promise<void> {
+  // Re-generate IDs sequentially starting from 1 to match the new visual order
+  const updatedList = reorderedList.map((item, index) => ({
+    ...item,
+    id: index + 1,
+  }));
+
+  // Write the reordered list back to Firebase
+  await set(ref(db, 'education'), updatedList.length > 0 ? updatedList : null);
+}
+
+// ==========================================
+// Experience Write Operations (SDLC Clean Architecture)
+// ==========================================
+
+export async function addExperience(newExp: Omit<ExperinceMe, 'id'>): Promise<void> {
+  const current = await getExperiences();
+  const maxId = current.length > 0 ? Math.max(...current.map((e) => e.id)) : 0;
+  const newId = maxId + 1;
+
+  const newItem: ExperinceMe = {
+    ...newExp,
+    id: newId,
+  };
+
+  // Append to the next index in the database list
+  const nextIndex = current.length;
+  await set(ref(db, `experience/${nextIndex}`), newItem);
+}
+
+export async function updateExperience(index: number, updatedExp: Omit<ExperinceMe, 'id'>): Promise<void> {
+  const current = await getExperiences();
+  if (index >= 0 && index < current.length) {
+    const originalItem = current[index];
+    const updatedItem: ExperinceMe = {
+      ...updatedExp,
+      id: originalItem.id, // Preserve original ID
+    };
+    // Update only the specific index on Firebase
+    await set(ref(db, `experience/${index}`), updatedItem);
+  } else {
+    throw new Error(`Index ${index} is out of bounds for current experience list`);
+  }
+}
+
+export async function deleteExperience(id: number): Promise<void> {
+  const current = await getExperiences();
+  const filtered = current.filter((item) => item.id !== id);
+
+  // Re-generate IDs sequentially starting from 1 to keep IDs clean
+  const updatedList = filtered.map((item, index) => ({
+    ...item,
+    id: index + 1,
+  }));
+
+  // Set the entire list back to Firebase to overwrite indices cleanly
+  await set(ref(db, 'experience'), updatedList.length > 0 ? updatedList : null);
+}
+
+export async function saveExperienceOrder(reorderedList: ExperinceMe[]): Promise<void> {
+  // Re-generate IDs sequentially starting from 1 to match the new visual order
+  const updatedList = reorderedList.map((item, index) => ({
+    ...item,
+    id: index + 1,
+  }));
+
+  // Write the reordered list back to Firebase
+  await set(ref(db, 'experience'), updatedList.length > 0 ? updatedList : null);
+}
+
+// ==========================================
+// Award & Certification Write Operations (SDLC Clean Architecture)
+// ==========================================
+
+export async function addAward(newAward: Omit<AwardAndCertificateMe, 'id'>): Promise<void> {
+  const current = await getAwards();
+  const maxId = current.length > 0 ? Math.max(...current.map((e) => e.id)) : 0;
+  const newId = maxId + 1;
+
+  const newItem: AwardAndCertificateMe = {
+    ...newAward,
+    id: newId,
+  };
+
+  // Append to the next index in the database list
+  const nextIndex = current.length;
+  await set(ref(db, `awardAndCertificateList/${nextIndex}`), newItem);
+}
+
+export async function updateAward(index: number, updatedAward: Omit<AwardAndCertificateMe, 'id'>): Promise<void> {
+  const current = await getAwards();
+  if (index >= 0 && index < current.length) {
+    const originalItem = current[index];
+    const updatedItem: AwardAndCertificateMe = {
+      ...updatedAward,
+      id: originalItem.id, // Preserve original ID
+    };
+    // Update only the specific index on Firebase
+    await set(ref(db, `awardAndCertificateList/${index}`), updatedItem);
+  } else {
+    throw new Error(`Index ${index} is out of bounds for current award list`);
+  }
+}
+
+export async function deleteAward(id: number): Promise<void> {
+  const current = await getAwards();
+  const itemToDelete = current.find((item) => item.id === id);
+
+  // Clean up certificate image from Firebase Storage if it exists
+  if (itemToDelete && itemToDelete.file) {
+    try {
+      await deleteImageByUrl(itemToDelete.file);
+    } catch (err) {
+      console.error("Error deleting award image file from storage:", err);
+    }
+  }
+
+  const filtered = current.filter((item) => item.id !== id);
+
+  // Re-generate IDs sequentially starting from 1 to keep IDs clean
+  const updatedList = filtered.map((item, index) => ({
+    ...item,
+    id: index + 1,
+  }));
+
+  // Set the entire list back to Firebase to overwrite indices cleanly
+  await set(ref(db, 'awardAndCertificateList'), updatedList.length > 0 ? updatedList : null);
+}
+
+export async function saveAwardOrder(reorderedList: AwardAndCertificateMe[]): Promise<void> {
+  // Re-generate IDs sequentially starting from 1 to match the new visual order
+  const updatedList = reorderedList.map((item, index) => ({
+    ...item,
+    id: index + 1,
+  }));
+
+  // Write the reordered list back to Firebase
+  await set(ref(db, 'awardAndCertificateList'), updatedList.length > 0 ? updatedList : null);
+}
+
+// ==========================================
+// Portfolio Write Operations (SDLC Clean Architecture)
+// ==========================================
+
+export async function addPortfolio(newPortfolio: Omit<PortfolioMe, 'id'>): Promise<void> {
+  const current = await getPortfolios();
+  const maxId = current.length > 0 ? Math.max(...current.map((e) => e.id)) : 0;
+  const newId = maxId + 1;
+
+  const newItem: PortfolioMe = {
+    ...newPortfolio,
+    id: newId,
+  };
+
+  // Append to the next index in the database list
+  const nextIndex = current.length;
+  await set(ref(db, `portfolioList/${nextIndex}`), newItem);
+}
+
+export async function updatePortfolio(index: number, updatedPortfolio: Omit<PortfolioMe, 'id'>): Promise<void> {
+  const current = await getPortfolios();
+  if (index >= 0 && index < current.length) {
+    const originalItem = current[index];
+    const updatedItem: PortfolioMe = {
+      ...updatedPortfolio,
+      id: originalItem.id, // Preserve original ID
+    };
+    // Update only the specific index on Firebase
+    await set(ref(db, `portfolioList/${index}`), updatedItem);
+  } else {
+    throw new Error(`Index ${index} is out of bounds for current portfolio list`);
+  }
+}
+
+export async function deletePortfolio(id: number): Promise<void> {
+  const current = await getPortfolios();
+  const itemToDelete = current.find((item) => item.id === id);
+
+  // Clean up cover image from Firebase Storage if it exists
+  if (itemToDelete && itemToDelete.imageUrl) {
+    try {
+      await deleteImageByUrl(itemToDelete.imageUrl);
+    } catch (err) {
+      console.error("Error deleting portfolio cover image from storage:", err);
+    }
+  }
+
+  // Clean up detail image from Firebase Storage if it exists
+  if (itemToDelete && itemToDelete.info?.imageUrl) {
+    try {
+      await deleteImageByUrl(itemToDelete.info.imageUrl);
+    } catch (err) {
+      console.error("Error deleting portfolio detail image from storage:", err);
+    }
+  }
+
+  const filtered = current.filter((item) => item.id !== id);
+
+  // Re-generate IDs sequentially starting from 1 to keep IDs clean
+  const updatedList = filtered.map((item, index) => ({
+    ...item,
+    id: index + 1,
+  }));
+
+  // Set the entire list back to Firebase to overwrite indices cleanly
+  await set(ref(db, 'portfolioList'), updatedList.length > 0 ? updatedList : null);
+}
+
+export async function savePortfolioOrder(reorderedList: PortfolioMe[]): Promise<void> {
+  // Re-generate IDs sequentially starting from 1 to match the new visual order
+  const updatedList = reorderedList.map((item, index) => ({
+    ...item,
+    id: index + 1,
+  }));
+
+  // Write the reordered list back to Firebase
+  await set(ref(db, 'portfolioList'), updatedList.length > 0 ? updatedList : null);
+}
+
+// ==========================================
+// Resume Write Operations (SDLC Clean Architecture)
+// ==========================================
+
+export async function addResume(newResume: Omit<ResumeMe, 'id'>): Promise<void> {
+  const current = await getMyResumes();
+  const maxId = current.length > 0 ? Math.max(...current.map((e) => e.id)) : 0;
+  const newId = maxId + 1;
+
+  // Map other resumes to default: false if newResume is set as default
+  let updatedList = current.map((item) => ({
+    ...item,
+    default: newResume.default ? false : item.default,
+  }));
+
+  const newItem: ResumeMe = {
+    ...newResume,
+    id: newId,
+  };
+
+  updatedList.push(newItem);
+
+  // Re-generate IDs sequentially starting from 1 to keep IDs clean
+  const finalList = updatedList.map((item, index) => ({
+    ...item,
+    id: index + 1,
+  }));
+
+  // Write the entire list back to Firebase to overwrite indices cleanly
+  await set(ref(db, 'myResumeList'), finalList);
+}
+
+export async function updateResume(index: number, updatedResume: Omit<ResumeMe, 'id'>): Promise<void> {
+  const current = await getMyResumes();
+  if (index >= 0 && index < current.length) {
+    const originalItem = current[index];
+    
+    // Map list to default: false if updatedResume is default
+    const updatedList = current.map((item, i) => {
+      if (i === index) {
+        return {
+          ...updatedResume,
+          id: originalItem.id, // Preserve original ID
+        };
+      }
+      return {
+        ...item,
+        default: updatedResume.default ? false : item.default,
+      };
+    });
+
+    // Re-generate IDs sequentially starting from 1 to keep IDs clean
+    const finalList = updatedList.map((item, idx) => ({
+      ...item,
+      id: idx + 1,
+    }));
+
+    // Set the entire list back to Firebase to overwrite indices cleanly
+    await set(ref(db, 'myResumeList'), finalList);
+  } else {
+    throw new Error(`Index ${index} is out of bounds for current resume list`);
+  }
+}
+
+export async function deleteResume(id: number): Promise<void> {
+  const current = await getMyResumes();
+  const itemToDelete = current.find((item) => item.id === id);
+
+  // Clean up PDF document from Firebase Storage if it exists
+  if (itemToDelete && itemToDelete.link) {
+    try {
+      await deleteImageByUrl(itemToDelete.link);
+    } catch (err) {
+      console.error("Error deleting resume PDF file from storage:", err);
+    }
+  }
+
+  const filtered = current.filter((item) => item.id !== id);
+
+  // Re-generate IDs sequentially starting from 1 to keep IDs clean
+  const updatedList = filtered.map((item, index) => ({
+    ...item,
+    id: index + 1,
+  }));
+
+  // Set the entire list back to Firebase to overwrite indices cleanly
+  await set(ref(db, 'myResumeList'), updatedList.length > 0 ? updatedList : null);
+}
+export async function updateInterests(interests: InterestMe): Promise<void> {
+  await set(ref(db, 'interests'), interests);
 }

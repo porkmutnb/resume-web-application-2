@@ -1,14 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { ref, set, get } from "firebase/database";
-import { db } from "@/lib/firebase";
 import { AwardAndCertificateMe } from "@/types/resume";
+import { addAward, updateAward } from "@/services/resumeService";
 import { uploadResizedImage, deleteImageByUrl } from "@/lib/imageUtils";
 import Image from "next/image";
 
 interface AwardFormProps {
   editingAward: AwardAndCertificateMe | null;
+  editingIndex: number | null;
   awards: AwardAndCertificateMe[];
   onSaveSuccess: () => void;
   onCancel: () => void;
@@ -16,6 +16,7 @@ interface AwardFormProps {
 
 export default function AwardForm({
   editingAward,
+  editingIndex,
   awards,
   onSaveSuccess,
   onCancel,
@@ -62,14 +63,6 @@ export default function AwardForm({
     e.preventDefault();
     setUploadStatus("saving");
     try {
-      // Helper function to format database lists reliably
-      const formatList = <T,>(val: unknown): T[] => {
-        if (!val) return [];
-        if (Array.isArray(val)) return val.filter(Boolean) as T[];
-        if (typeof val === 'object') return Object.values(val) as T[];
-        return [];
-      };
-
       // 1. Upload new image if selected (Optional field, max width 800px)
       let finalFileUrl = currentFileUrl;
       if (selectedFile) {
@@ -91,33 +84,17 @@ export default function AwardForm({
 
       setUploadStatus("saving");
 
-      // 2. Query DB to determine current awards list
-      const snapshot = await get(ref(db, "awardAndCertificateList"));
-      const currentDbList = formatList<AwardAndCertificateMe>(snapshot.val());
+      const awardData = {
+        name,
+        description,
+        file: finalFileUrl,
+        visible,
+      };
 
-      if (editingAward) {
-        // Edit Mode: Update database node
-        const updatedItem: AwardAndCertificateMe = {
-          id: editingAward.id,
-          name,
-          description,
-          file: finalFileUrl,
-          visible,
-        };
-        await set(ref(db, `awardAndCertificateList/${editingAward.id}`), updatedItem);
+      if (editingAward && editingIndex !== null) {
+        await updateAward(editingIndex, awardData);
       } else {
-        // Create Mode: Auto-increment ID based on DB contents
-        const maxId = currentDbList.length > 0 ? Math.max(...currentDbList.map((i) => i.id)) : 0;
-        const newId = maxId + 1;
-
-        const newItem: AwardAndCertificateMe = {
-          id: newId,
-          name,
-          description,
-          file: finalFileUrl,
-          visible,
-        };
-        await set(ref(db, `awardAndCertificateList/${newId}`), newItem);
+        await addAward(awardData);
       }
 
       onSaveSuccess();

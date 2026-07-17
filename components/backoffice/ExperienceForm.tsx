@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ref, set, get } from "firebase/database";
-import { db } from "@/lib/firebase";
 import { ExperinceMe } from "@/types/resume";
+import { addExperience, updateExperience } from "@/services/resumeService";
 
 interface ExperienceFormProps {
   editingExperience: ExperinceMe | null;
+  editingIndex: number | null;
   experiences: ExperinceMe[];
   onSaveSuccess: () => void;
   onCancel: () => void;
@@ -14,6 +14,7 @@ interface ExperienceFormProps {
 
 export default function ExperienceForm({
   editingExperience,
+  editingIndex,
   experiences,
   onSaveSuccess,
   onCancel,
@@ -54,59 +55,23 @@ export default function ExperienceForm({
     e.preventDefault();
     setSavingExp(true);
     try {
-      // Helper function to format database lists reliably
-      const formatList = <T,>(val: unknown): T[] => {
-        if (!val) return [];
-        if (Array.isArray(val)) {
-          return val.filter(Boolean) as T[];
-        }
-        if (typeof val === 'object') {
-          return Object.values(val) as T[];
-        }
-        return [];
+      const expData = {
+        name: expName,
+        client: expClient,
+        position: expPosition,
+        startDate: expStartDate,
+        endDate: expEndDate,
+        visible: expVisible,
+        detail: {
+          project: expProject,
+          responsibility: expResponsibility,
+        },
       };
 
-      // Fetch the current experiences list dynamically to ensure we get the absolute latest state
-      const snapshot = await get(ref(db, "experience"));
-      const currentDbList = formatList<ExperinceMe>(snapshot.val());
-
-      if (editingExperience) {
-        // Edit Mode: Save to experience/${editingExperience.id} key
-        const updatedItem: ExperinceMe = {
-          id: editingExperience.id,
-          name: expName,
-          client: expClient,
-          position: expPosition,
-          startDate: expStartDate,
-          endDate: expEndDate,
-          visible: expVisible,
-          detail: {
-            project: expProject,
-            responsibility: expResponsibility,
-          },
-        };
-        await set(ref(db, `experience/${editingExperience.id}`), updatedItem);
+      if (editingExperience && editingIndex !== null) {
+        await updateExperience(editingIndex, expData);
       } else {
-        // Create Mode: Auto-increment ID based on the max ID in DB
-        const maxId = currentDbList.length > 0 ? Math.max(...currentDbList.map((i) => i.id)) : 0;
-        const newId = maxId + 1;
-
-        const newItem: ExperinceMe = {
-          id: newId,
-          name: expName,
-          client: expClient,
-          position: expPosition,
-          startDate: expStartDate,
-          endDate: expEndDate,
-          visible: expVisible,
-          detail: {
-            project: expProject,
-            responsibility: expResponsibility,
-          },
-        };
-
-        // Save using newId as the Firebase key
-        await set(ref(db, `experience/${newId}`), newItem);
+        await addExperience(expData);
       }
 
       onSaveSuccess();

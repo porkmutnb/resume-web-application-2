@@ -5,6 +5,7 @@ import React from "react";
 type TabKey =
   | "profile"
   | "about"
+  | "interests"
   | "education"
   | "experience"
   | "skills"
@@ -38,6 +39,7 @@ export default function Sidebar({
   const menuItems = [
     { key: "profile", label: "Profile", icon: "👤" },
     { key: "about", label: "About Info", icon: "ℹ️" },
+    { key: "interests", label: "Interest & Focus", icon: "🎯" },
     { key: "education", label: "Education", icon: "🎓" },
     { key: "experience", label: "Experience", icon: "💼" },
     { key: "skills", label: "Skills", icon: "⚡" },

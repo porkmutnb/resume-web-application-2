@@ -4,10 +4,10 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import Sidebar from "@/components/backoffice/Sidebar";
-import { getProfile, getExperiences, getEducations, getContact, getSkills, getPortfolios, getAwards, getMyResumes, getAbout } from "@/services/resumeService";
+import { getProfile, getExperiences, getEducations, getContact, getSkills, getPortfolios, getAwards, getMyResumes, getAbout, deleteEducation, saveEducationOrder, deleteExperience, saveExperienceOrder, deleteAward, saveAwardOrder, deletePortfolio, savePortfolioOrder, deleteResume, getInterests, updateInterests } from "@/services/resumeService";
 import { ref, set, get } from "firebase/database";
 import { db } from "@/lib/firebase";
-import { ExperinceMe, EducationMe, ContactMe, SkillMe, PortfolioMe, AwardAndCertificateMe, ResumeMe, ProfileMe, AboutMe } from "@/types/resume";
+import { ExperinceMe, EducationMe, ContactMe, SkillMe, PortfolioMe, AwardAndCertificateMe, ResumeMe, ProfileMe, AboutMe, InterestMe } from "@/types/resume";
 import ExperienceForm from "@/components/backoffice/ExperienceForm";
 import ExperienceList from "@/components/backoffice/ExperienceList";
 import EducationForm from "@/components/backoffice/EducationForm";
@@ -23,12 +23,14 @@ import ResumeForm from "@/components/backoffice/ResumeForm";
 import ResumeList from "@/components/backoffice/ResumeList";
 import ProfileForm from "@/components/backoffice/ProfileForm";
 import AboutForm from "@/components/backoffice/AboutForm";
+import InterestForm from "@/components/backoffice/InterestForm";
 import { deleteImageByUrl } from "@/lib/imageUtils";
 import AnalyticsWidget from "@/components/backoffice/AnalyticsWidget";
 
 type TabKey =
   | "profile"
   | "about"
+  | "interests"
   | "education"
   | "experience"
   | "skills"
@@ -48,6 +50,7 @@ export default function BackofficeDashboard() {
   const [experiences, setExperiences] = useState<ExperinceMe[]>([]);
   const [loadingExperiences, setLoadingExperiences] = useState(true);
   const [editingExperience, setEditingExperience] = useState<ExperinceMe | null>(null);
+  const [editingIndexExp, setEditingIndexExp] = useState<number | null>(null);
   const [isExpFormOpen, setIsExpFormOpen] = useState(false);
 
   const fetchExperiences = async () => {
@@ -73,18 +76,20 @@ export default function BackofficeDashboard() {
 
   const handleOpenAddExp = () => {
     setEditingExperience(null);
+    setEditingIndexExp(null);
     setIsExpFormOpen(true);
   };
 
-  const handleOpenEditExp = (exp: ExperinceMe) => {
+  const handleOpenEditExp = (exp: ExperinceMe, index: number) => {
     setEditingExperience(exp);
+    setEditingIndexExp(index);
     setIsExpFormOpen(true);
   };
 
   const handleExpDelete = async (id: number) => {
     if (!confirm("คุณต้องการลบข้อมูลประสบการณ์นี้ใช่หรือไม่?")) return;
     try {
-      await set(ref(db, `experience/${id}`), null);
+      await deleteExperience(id);
       fetchExperiences();
     } catch (err) {
       console.error("Error deleting experience:", err);
@@ -92,10 +97,21 @@ export default function BackofficeDashboard() {
     }
   };
 
+  const handleSaveOrderExp = async (newOrder: ExperinceMe[]) => {
+    try {
+      await saveExperienceOrder(newOrder);
+      fetchExperiences();
+    } catch (err) {
+      console.error("Error saving experience order:", err);
+      alert("บันทึกลำดับไม่สำเร็จ");
+    }
+  };
+
   // Education Form States
   const [educations, setEducations] = useState<EducationMe[]>([]);
   const [loadingEducations, setLoadingEducations] = useState(true);
   const [editingEducation, setEditingEducation] = useState<EducationMe | null>(null);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [isEduFormOpen, setIsEduFormOpen] = useState(false);
 
   const fetchEducations = async () => {
@@ -121,22 +137,34 @@ export default function BackofficeDashboard() {
 
   const handleOpenAddEdu = () => {
     setEditingEducation(null);
+    setEditingIndex(null);
     setIsEduFormOpen(true);
   };
 
-  const handleOpenEditEdu = (edu: EducationMe) => {
+  const handleOpenEditEdu = (edu: EducationMe, index: number) => {
     setEditingEducation(edu);
+    setEditingIndex(index);
     setIsEduFormOpen(true);
   };
 
   const handleEduDelete = async (id: number) => {
     if (!confirm("คุณต้องการลบข้อมูลการศึกษานี้ใช่หรือไม่?")) return;
     try {
-      await set(ref(db, `education/${id}`), null);
+      await deleteEducation(id);
       fetchEducations();
     } catch (err) {
       console.error("Error deleting education:", err);
       alert("ลบข้อมูลไม่สำเร็จ");
+    }
+  };
+
+  const handleSaveOrder = async (newOrder: EducationMe[]) => {
+    try {
+      await saveEducationOrder(newOrder);
+      fetchEducations();
+    } catch (err) {
+      console.error("Error saving education order:", err);
+      alert("บันทึกลำดับไม่สำเร็จ");
     }
   };
 
@@ -238,6 +266,7 @@ export default function BackofficeDashboard() {
   const [portfolios, setPortfolios] = useState<PortfolioMe[]>([]);
   const [loadingPortfolios, setLoadingPortfolios] = useState(true);
   const [editingPortfolio, setEditingPortfolio] = useState<PortfolioMe | null>(null);
+  const [editingIndexPortfolio, setEditingIndexPortfolio] = useState<number | null>(null);
   const [isPortfolioFormOpen, setIsPortfolioFormOpen] = useState(false);
 
   const fetchPortfolios = async () => {
@@ -263,29 +292,20 @@ export default function BackofficeDashboard() {
 
   const handleOpenAddPortfolio = () => {
     setEditingPortfolio(null);
+    setEditingIndexPortfolio(null);
     setIsPortfolioFormOpen(true);
   };
 
-  const handleOpenEditPortfolio = (project: PortfolioMe) => {
+  const handleOpenEditPortfolio = (project: PortfolioMe, index: number) => {
     setEditingPortfolio(project);
+    setEditingIndexPortfolio(index);
     setIsPortfolioFormOpen(true);
   };
 
   const handlePortfolioDelete = async (project: PortfolioMe) => {
     if (!confirm("คุณต้องการลบข้อมูลผลงานนี้ใช่หรือไม่?")) return;
     try {
-      // Resilient cleanup: delete cover image from Firebase Storage
-      if (project.imageUrl) {
-        await deleteImageByUrl(project.imageUrl);
-      }
-      
-      // Resilient cleanup: delete detail image from Firebase Storage
-      if (project.info?.imageUrl) {
-        await deleteImageByUrl(project.info.imageUrl);
-      }
-
-      // Delete database record
-      await set(ref(db, `portfolioList/${project.id}`), null);
+      await deletePortfolio(project.id);
       fetchPortfolios();
     } catch (err) {
       console.error("Error deleting portfolio project:", err);
@@ -293,10 +313,21 @@ export default function BackofficeDashboard() {
     }
   };
 
+  const handleSaveOrderPortfolio = async (newOrder: PortfolioMe[]) => {
+    try {
+      await savePortfolioOrder(newOrder);
+      fetchPortfolios();
+    } catch (err) {
+      console.error("Error saving portfolio order:", err);
+      alert("บันทึกลำดับไม่สำเร็จ");
+    }
+  };
+
   // Awards States
   const [awards, setAwards] = useState<AwardAndCertificateMe[]>([]);
   const [loadingAwards, setLoadingAwards] = useState(true);
   const [editingAward, setEditingAward] = useState<AwardAndCertificateMe | null>(null);
+  const [editingIndexAward, setEditingIndexAward] = useState<number | null>(null);
   const [isAwardFormOpen, setIsAwardFormOpen] = useState(false);
 
   const fetchAwards = async () => {
@@ -322,23 +353,20 @@ export default function BackofficeDashboard() {
 
   const handleOpenAddAward = () => {
     setEditingAward(null);
+    setEditingIndexAward(null);
     setIsAwardFormOpen(true);
   };
 
-  const handleOpenEditAward = (award: AwardAndCertificateMe) => {
+  const handleOpenEditAward = (award: AwardAndCertificateMe, index: number) => {
     setEditingAward(award);
+    setEditingIndexAward(index);
     setIsAwardFormOpen(true);
   };
 
   const handleAwardDelete = async (award: AwardAndCertificateMe) => {
     if (!confirm("คุณต้องการลบข้อมูลเกียรติบัตรนี้ใช่หรือไม่?")) return;
     try {
-      // Resilient cleanup: delete image from Firebase Storage. If it fails, log and continue.
-      if (award.file) {
-        await deleteImageByUrl(award.file);
-      }
-      // Delete database record
-      await set(ref(db, `awardAndCertificateList/${award.id}`), null);
+      await deleteAward(award.id);
       fetchAwards();
     } catch (err) {
       console.error("Error deleting award:", err);
@@ -346,10 +374,21 @@ export default function BackofficeDashboard() {
     }
   };
 
+  const handleSaveOrderAward = async (newOrder: AwardAndCertificateMe[]) => {
+    try {
+      await saveAwardOrder(newOrder);
+      fetchAwards();
+    } catch (err) {
+      console.error("Error saving award order:", err);
+      alert("บันทึกลำดับไม่สำเร็จ");
+    }
+  };
+
   // Resume States
   const [resumes, setResumes] = useState<ResumeMe[]>([]);
   const [loadingResumes, setLoadingResumes] = useState(true);
   const [editingResume, setEditingResume] = useState<ResumeMe | null>(null);
+  const [editingIndexResume, setEditingIndexResume] = useState<number | null>(null);
   const [isResumeFormOpen, setIsResumeFormOpen] = useState(false);
 
   const fetchResumes = async () => {
@@ -375,24 +414,20 @@ export default function BackofficeDashboard() {
 
   const handleOpenAddResume = () => {
     setEditingResume(null);
+    setEditingIndexResume(null);
     setIsResumeFormOpen(true);
   };
 
-  const handleOpenEditResume = (resume: ResumeMe) => {
+  const handleOpenEditResume = (resume: ResumeMe, index: number) => {
     setEditingResume(resume);
+    setEditingIndexResume(index);
     setIsResumeFormOpen(true);
   };
 
   const handleResumeDelete = async (resume: ResumeMe) => {
     if (!confirm("คุณต้องการลบข้อมูล Resume นี้ใช่หรือไม่?")) return;
     try {
-      // Resilient cleanup: delete resume PDF file from Firebase Storage
-      if (resume.link) {
-        await deleteImageByUrl(resume.link);
-      }
-      
-      // Delete database record
-      await set(ref(db, `myResumeList/${resume.id}`), null);
+      await deleteResume(resume.id);
       fetchResumes();
     } catch (err) {
       console.error("Error deleting resume document:", err);
@@ -446,6 +481,31 @@ export default function BackofficeDashboard() {
     if (user && activeTab === "about") {
       const timer = setTimeout(() => {
         fetchAboutData();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [user, activeTab]);
+
+  // Interest Form States
+  const [interestsData, setInterestsData] = useState<InterestMe | null>(null);
+  const [loadingInterests, setLoadingInterests] = useState(true);
+
+  const fetchInterestsData = async () => {
+    setLoadingInterests(true);
+    try {
+      const res = await getInterests();
+      setInterestsData(res);
+    } catch (err) {
+      console.error("Error loading interests:", err);
+    } finally {
+      setLoadingInterests(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user && activeTab === "interests") {
+      const timer = setTimeout(() => {
+        fetchInterestsData();
       }, 0);
       return () => clearTimeout(timer);
     }
@@ -574,6 +634,25 @@ export default function BackofficeDashboard() {
               </div>
             )}
 
+            {activeTab === "interests" && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="border-b border-zinc-100 pb-3 dark:border-zinc-800">
+                  <h3 className="text-lg font-bold text-zinc-850 dark:text-zinc-200">
+                    ข้อมูลความสนใจและจุดเน้นหลัก (Interest & Focus)
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    ระบุข้อมูลความสนใจส่วนตัว เทคโนโลยีที่เน้นศึกษา หรือแนวทางพัฒนาการทำงานของคุณ (กำหนดได้ 1 - 3 ย่อหน้า)
+                  </p>
+                </div>
+
+                <InterestForm
+                  interestsData={interestsData}
+                  loadingInterests={loadingInterests}
+                  onSaveSuccess={fetchInterestsData}
+                />
+              </div>
+            )}
+
             {activeTab === "education" && (
               <div className="space-y-6 animate-fade-in">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-100 pb-3 dark:border-zinc-800">
@@ -598,12 +677,17 @@ export default function BackofficeDashboard() {
                 {isEduFormOpen ? (
                   <EducationForm
                     editingEducation={editingEducation}
+                    editingIndex={editingIndex}
                     educations={educations}
                     onSaveSuccess={() => {
                       setIsEduFormOpen(false);
+                      setEditingIndex(null);
                       fetchEducations();
                     }}
-                    onCancel={() => setIsEduFormOpen(false)}
+                    onCancel={() => {
+                      setIsEduFormOpen(false);
+                      setEditingIndex(null);
+                    }}
                   />
                 ) : (
                   <EducationList
@@ -611,6 +695,7 @@ export default function BackofficeDashboard() {
                     loadingEducations={loadingEducations}
                     onEdit={handleOpenEditEdu}
                     onDelete={handleEduDelete}
+                    onSaveOrder={handleSaveOrder}
                   />
                 )}
               </div>
@@ -640,12 +725,17 @@ export default function BackofficeDashboard() {
                 {isExpFormOpen ? (
                   <ExperienceForm
                     editingExperience={editingExperience}
+                    editingIndex={editingIndexExp}
                     experiences={experiences}
                     onSaveSuccess={() => {
                       setIsExpFormOpen(false);
+                      setEditingIndexExp(null);
                       fetchExperiences();
                     }}
-                    onCancel={() => setIsExpFormOpen(false)}
+                    onCancel={() => {
+                      setIsExpFormOpen(false);
+                      setEditingIndexExp(null);
+                    }}
                   />
                 ) : (
                   <ExperienceList
@@ -653,6 +743,7 @@ export default function BackofficeDashboard() {
                     loadingExperiences={loadingExperiences}
                     onEdit={handleOpenEditExp}
                     onDelete={handleExpDelete}
+                    onSaveOrder={handleSaveOrderExp}
                   />
                 )}
               </div>
@@ -692,12 +783,17 @@ export default function BackofficeDashboard() {
                 {isAwardFormOpen ? (
                   <AwardForm
                     editingAward={editingAward}
+                    editingIndex={editingIndexAward}
                     awards={awards}
                     onSaveSuccess={() => {
                       setIsAwardFormOpen(false);
+                      setEditingIndexAward(null);
                       fetchAwards();
                     }}
-                    onCancel={() => setIsAwardFormOpen(false)}
+                    onCancel={() => {
+                      setIsAwardFormOpen(false);
+                      setEditingIndexAward(null);
+                    }}
                   />
                 ) : (
                   <AwardList
@@ -705,6 +801,7 @@ export default function BackofficeDashboard() {
                     loadingAwards={loadingAwards}
                     onEdit={handleOpenEditAward}
                     onDelete={handleAwardDelete}
+                    onSaveOrder={handleSaveOrderAward}
                   />
                 )}
               </div>
@@ -734,12 +831,17 @@ export default function BackofficeDashboard() {
                 {isPortfolioFormOpen ? (
                   <PortfolioForm
                     editingPortfolio={editingPortfolio}
+                    editingIndex={editingIndexPortfolio}
                     portfolios={portfolios}
                     onSaveSuccess={() => {
                       setIsPortfolioFormOpen(false);
+                      setEditingIndexPortfolio(null);
                       fetchPortfolios();
                     }}
-                    onCancel={() => setIsPortfolioFormOpen(false)}
+                    onCancel={() => {
+                      setIsPortfolioFormOpen(false);
+                      setEditingIndexPortfolio(null);
+                    }}
                   />
                 ) : (
                   <PortfolioList
@@ -747,6 +849,7 @@ export default function BackofficeDashboard() {
                     loadingPortfolios={loadingPortfolios}
                     onEdit={handleOpenEditPortfolio}
                     onDelete={handlePortfolioDelete}
+                    onSaveOrder={handleSaveOrderPortfolio}
                   />
                 )}
               </div>
@@ -776,12 +879,17 @@ export default function BackofficeDashboard() {
                 {isResumeFormOpen ? (
                   <ResumeForm
                     editingResume={editingResume}
+                    editingIndex={editingIndexResume}
                     resumes={resumes}
                     onSaveSuccess={() => {
                       setIsResumeFormOpen(false);
+                      setEditingIndexResume(null);
                       fetchResumes();
                     }}
-                    onCancel={() => setIsResumeFormOpen(false)}
+                    onCancel={() => {
+                      setIsResumeFormOpen(false);
+                      setEditingIndexResume(null);
+                    }}
                   />
                 ) : (
                   <ResumeList

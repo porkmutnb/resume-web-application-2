@@ -6,7 +6,7 @@ import { ResumeMe } from "@/types/resume";
 interface ResumeListProps {
   resumes: ResumeMe[];
   loadingResumes: boolean;
-  onEdit: (resume: ResumeMe) => void;
+  onEdit: (resume: ResumeMe, index: number) => void;
   onDelete: (resume: ResumeMe) => void;
 }
 
@@ -82,7 +82,7 @@ export default function ResumeList({
 
               <div className="flex items-center gap-2 shrink-0">
                 <button
-                  onClick={() => onEdit(resume)}
+                  onClick={() => onEdit(resume, index)}
                   className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
                   title="แก้ไข"
                 >

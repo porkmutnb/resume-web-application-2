@@ -126,18 +126,33 @@ export async function deleteImageByUrl(url: string | null | undefined): Promise<
  * Uploads a PDF resume file to Firebase Storage under /file_resume folder.
  * Renames it to [yyyyMMdd]_Resume_Pornthep_Wtp.pdf format.
  */
-export async function uploadResumePdf(file: File): Promise<string> {
+export async function uploadResumePdf(file: File, resumeName: string): Promise<string> {
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
     throw new Error("ไฟล์ต้องเป็น PDF เท่านั้น");
   }
 
-  // Get yyyyMMdd formatted date (local time)
+  // Get yyyyMMdd formatted date and time with milliseconds (local time)
   const today = new Date();
   const yyyy = today.getFullYear();
   const mm = String(today.getMonth() + 1).padStart(2, "0");
   const dd = String(today.getDate()).padStart(2, "0");
+  const HH = String(today.getHours()).padStart(2, "0");
+  const MM = String(today.getMinutes()).padStart(2, "0");
+  const SS = String(today.getSeconds()).padStart(2, "0");
+  const ms = String(today.getMilliseconds()).padStart(3, "0");
+  
+  // 4-digit random number to ensure absolute uniqueness
+  const random4 = Math.floor(1000 + Math.random() * 9000);
+
+  // Clean up resumeName to be filename-safe (keep alphanumeric, Thai characters, hyphens, and underscores)
+  const safeResumeName = resumeName
+    .replace(/[^a-zA-Z0-9\u0e00-\u0e7f\-_]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, ""); // Trim leading/trailing underscores
+
   const formattedDate = `${yyyy}${mm}${dd}`;
-  const fileName = `${formattedDate}_Resume_Pornthep_Wtp.pdf`;
+  const formattedTime = `${HH}${MM}${SS}${ms}_${random4}`;
+  const fileName = `${formattedDate}_${formattedTime}_${safeResumeName || "Resume"}.pdf`;
 
   // Create Storage reference (path: file_resume/filename)
   const fileRef = storageRef(storage, `file_resume/${fileName}`);

@@ -1,14 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { ref, set, get } from "firebase/database";
-import { db } from "@/lib/firebase";
 import { PortfolioMe } from "@/types/resume";
+import { addPortfolio, updatePortfolio } from "@/services/resumeService";
 import { uploadResizedImage, deleteImageByUrl } from "@/lib/imageUtils";
 import Image from "next/image";
 
 interface PortfolioFormProps {
   editingPortfolio: PortfolioMe | null;
+  editingIndex: number | null;
   portfolios: PortfolioMe[];
   onSaveSuccess: () => void;
   onCancel: () => void;
@@ -16,6 +16,7 @@ interface PortfolioFormProps {
 
 export default function PortfolioForm({
   editingPortfolio,
+  editingIndex,
   portfolios,
   onSaveSuccess,
   onCancel,
@@ -110,14 +111,6 @@ export default function PortfolioForm({
 
     setUploadStatus("saving");
     try {
-      // Helper function to format database lists reliably
-      const formatList = <T,>(val: unknown): T[] => {
-        if (!val) return [];
-        if (Array.isArray(val)) return val.filter(Boolean) as T[];
-        if (typeof val === 'object') return Object.values(val) as T[];
-        return [];
-      };
-
       // 1. Upload Cover Image if selected (Max 800px width inside /image_portfolio)
       let finalCoverUrl = currentCoverUrl;
       if (selectedCoverFile) {
@@ -156,12 +149,7 @@ export default function PortfolioForm({
 
       setUploadStatus("saving");
 
-      // 3. Query DB to determine current portfolios list
-      const snapshot = await get(ref(db, "portfolioList"));
-      const currentDbList = formatList<PortfolioMe>(snapshot.val());
-
-      const portfolioData: PortfolioMe = {
-        id: editingPortfolio ? editingPortfolio.id : 0, // Assigned below
+      const portfolioData = {
         name,
         detail,
         imageUrl: finalCoverUrl,
@@ -175,16 +163,10 @@ export default function PortfolioForm({
         },
       };
 
-      if (editingPortfolio) {
-        // Edit Mode: Update database node
-        portfolioData.id = editingPortfolio.id;
-        await set(ref(db, `portfolioList/${editingPortfolio.id}`), portfolioData);
+      if (editingPortfolio && editingIndex !== null) {
+        await updatePortfolio(editingIndex, portfolioData);
       } else {
-        // Create Mode: Auto-increment ID based on DB contents
-        const maxId = currentDbList.length > 0 ? Math.max(...currentDbList.map((i) => i.id)) : 0;
-        const newId = maxId + 1;
-        portfolioData.id = newId;
-        await set(ref(db, `portfolioList/${newId}`), portfolioData);
+        await addPortfolio(portfolioData);
       }
 
       onSaveSuccess();
